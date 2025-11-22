@@ -2,11 +2,11 @@
 aiogram==3.13.1
 
 # HTTP Client
-aiohttp==3.9.1
+aiohttp>=3.10.0
 
 # Database
-sqlalchemy[asyncio]==2.0.23
-asyncpg==0.29.0
+sqlalchemy[asyncio]>=2.0.23
+asyncpg>=0.30.0
 alembic==1.13.1
 
 # Configuration

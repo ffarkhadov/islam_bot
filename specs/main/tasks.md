@@ -58,7 +58,7 @@ This document provides a dependency-ordered, actionable task list for implementi
 - [X] T004 Create .env.example template with all required environment variables (BOT_TOKEN, DATABASE_URL, ADMIN_IDS, LAVA_API_KEY, LAVA_API_SECRET, LAVA_WEBHOOK_SECRET, PRIVATE_CHANNEL_ID, PARTNER_COMMISSION_RATE, WELCOME_VIDEO_FILE_ID, EXPIRATION_REMINDER_VIDEO_FILE_ID)
 - [X] T005 Create README.md with project description, setup instructions, and links to design documents in specs/main/
 - [X] T006 Initialize git repository and create initial commit with project structure
-- [ ] T007 Create virtual environment and install dependencies: python -m venv venv && pip install -r requirements.txt
+- [X] T007 Create virtual environment and install dependencies: python -m venv venv && pip install -r requirements.txt
 
 **Completion Criteria**: Project structure exists, dependencies installed, .env.example documented.
 
@@ -85,7 +85,7 @@ This document provides a dependency-ordered, actionable task list for implementi
 - [X] T016 [P] Create bot/models/activation.py with ActivationLink model (id, code unique, max_activations, current_activations, duration_months, created_by_admin_id, expiry_date, created_at)
 - [X] T017 [P] Create bot/models/broadcast.py with Broadcast model (id, message_text, media_file_id, target_segment enum, status enum, scheduled_time, sent_at, recipient_count, created_by_admin_id, created_at)
 - [X] T018 Configure alembic/env.py for async SQLAlchemy with target_metadata = Base.metadata and run_async wrapper
-- [ ] T019 Generate initial alembic migration: alembic revision --autogenerate -m "Initial schema with all models" and verify migration file includes all tables, constraints, and indexes from data-model.md
+- [X] T019 Generate initial alembic migration: alembic revision --autogenerate -m "Initial schema with all models" and verify migration file includes all tables, constraints, and indexes from data-model.md
 
 **Completion Criteria**: All models defined with type hints, database engine configured, alembic migration ready to apply.
 
@@ -251,24 +251,24 @@ This document provides a dependency-ordered, actionable task list for implementi
 
 ### Tasks
 
-- [ ] T065 [P] [US5] Create bot/middlewares/admin_check.py with async admin authorization middleware that checks user.telegram_id in config.admin_ids
-- [ ] T066 [P] [US5] Create bot/services/admin_service.py with async get_bot_statistics(session) -> dict function querying user counts by status, payment totals, partner statistics per admin-handlers.yaml
-- [ ] T067 [P] [US5] Add async get_users_by_segment(session, segment: BroadcastSegment) -> list[User] function to bot/services/admin_service.py per admin-handlers.yaml segments
-- [ ] T068 [P] [US5] Add async create_broadcast(session, admin_id, message_text, media_file_id, segment, scheduled_time) -> Broadcast function to bot/services/admin_service.py
-- [ ] T069 [P] [US5] Add async send_broadcast_messages(bot, broadcast_id) async function to bot/services/admin_service.py that iterates users with rate limiting (30 msg/sec), handles errors, updates recipient_count
-- [ ] T070 [P] [US5] Add async create_activation_link(session, admin_id, duration_months, max_activations) -> ActivationLink function to bot/services/admin_service.py with UUID code generation
-- [ ] T071 [P] [US5] Add async activate_subscription_by_code(session, user, code) -> bool function to bot/services/admin_service.py that validates code, increments usage, creates subscription
-- [ ] T072 [P] [US5] Add async get_pending_withdrawals(session) -> list[PartnerWithdrawal] function to bot/services/admin_service.py
-- [ ] T073 [P] [US5] Add async approve_withdrawal(session, withdrawal_id, admin_id) function to bot/services/admin_service.py with transaction: update status, deduct partner balance per admin-handlers.yaml
-- [ ] T074 [P] [US5] Add async reject_withdrawal(session, withdrawal_id, admin_id, reason) function to bot/services/admin_service.py
-- [ ] T075 [US5] Create bot/handlers/admin.py with async /admin command handler protected by admin_check middleware, displays admin panel per admin-handlers.yaml
-- [ ] T076 [P] [US5] Add async callback handler "admin:stats" to bot/handlers/admin.py that calls get_bot_statistics and displays formatted dashboard
-- [ ] T077 [US5] Add FSM-based broadcast flow to bot/handlers/admin.py: select segment → receive message → choose timing (now/scheduled) → send or schedule per admin-handlers.yaml
-- [ ] T078 [US5] Add FSM-based activation link flow to bot/handlers/admin.py: select duration → enter max uses → generate link per admin-handlers.yaml
-- [ ] T079 [US5] Add withdrawal management handlers to bot/handlers/admin.py: list pending → review details → approve/reject with FSM for rejection reason per admin-handlers.yaml
-- [ ] T080 [US5] Update bot/handlers/payment.py to handle activation links: detect /start activation_{code} → validate code → activate subscription per payment-handlers.yaml
-- [ ] T081 [US5] Create bot/schedulers/broadcast_scheduler.py with scheduled broadcast sender that checks Broadcast records with status='scheduled' and scheduled_time < now(), calls send_broadcast_messages
-- [ ] T082 [US5] Create bot/routers/admin_router.py with admin_check middleware, register all admin handlers, integrate into bot/main.py dispatcher
+- [X] T065 [P] [US5] Create bot/middlewares/admin_check.py with async admin authorization middleware that checks user.telegram_id in config.admin_ids
+- [X] T066 [P] [US5] Create bot/services/admin_service.py with async get_bot_statistics(session) -> dict function querying user counts by status, payment totals, partner statistics per admin-handlers.yaml
+- [X] T067 [P] [US5] Add async get_users_by_segment(session, segment: BroadcastSegment) -> list[User] function to bot/services/admin_service.py per admin-handlers.yaml segments
+- [X] T068 [P] [US5] Add async create_broadcast(session, admin_id, message_text, media_file_id, segment, scheduled_time) -> Broadcast function to bot/services/admin_service.py
+- [X] T069 [P] [US5] Add async send_broadcast_messages(bot, broadcast_id) async function to bot/services/admin_service.py that iterates users with rate limiting (30 msg/sec), handles errors, updates recipient_count
+- [X] T070 [P] [US5] Add async create_activation_link(session, admin_id, duration_months, max_activations) -> ActivationLink function to bot/services/admin_service.py with UUID code generation
+- [X] T071 [P] [US5] Add async activate_subscription_by_code(session, user, code) -> bool function to bot/services/admin_service.py that validates code, increments usage, creates subscription
+- [X] T072 [P] [US5] Add async get_pending_withdrawals(session) -> list[PartnerWithdrawal] function to bot/services/admin_service.py
+- [X] T073 [P] [US5] Add async approve_withdrawal(session, withdrawal_id, admin_id) function to bot/services/admin_service.py with transaction: update status, deduct partner balance per admin-handlers.yaml
+- [X] T074 [P] [US5] Add async reject_withdrawal(session, withdrawal_id, admin_id, reason) function to bot/services/admin_service.py
+- [X] T075 [US5] Create bot/handlers/admin.py with async /admin command handler protected by admin_check middleware, displays admin panel per admin-handlers.yaml
+- [X] T076 [P] [US5] Add async callback handler "admin:stats" to bot/handlers/admin.py that calls get_bot_statistics and displays formatted dashboard
+- [X] T077 [US5] Add FSM-based broadcast flow to bot/handlers/admin.py: select segment → receive message → choose timing (now/scheduled) → send or schedule per admin-handlers.yaml
+- [X] T078 [US5] Add FSM-based activation link flow to bot/handlers/admin.py: select duration → enter max uses → generate link per admin-handlers.yaml
+- [X] T079 [US5] Add withdrawal management handlers to bot/handlers/admin.py: list pending → review details → approve/reject with FSM for rejection reason per admin-handlers.yaml
+- [X] T080 [US5] Update bot/handlers/payment.py to handle activation links: detect /start activation_{code} → validate code → activate subscription per payment-handlers.yaml
+- [X] T081 [US5] Create bot/schedulers/broadcast_scheduler.py with scheduled broadcast sender that checks Broadcast records with status='scheduled' and scheduled_time < now(), calls send_broadcast_messages
+- [X] T082 [US5] Create bot/routers/admin_router.py with admin_check middleware, register all admin handlers, integrate into bot/main.py dispatcher
 
 **Acceptance Criteria**:
 - ✅ /admin only accessible to telegram_ids in ADMIN_IDS env var
@@ -297,11 +297,11 @@ This document provides a dependency-ordered, actionable task list for implementi
 
 ### Tasks
 
-- [ ] T083 [P] [US6] Create bot/handlers/menu.py with async "Главное меню" message handler that displays reply keyboard with buttons: Тарифы, Моя подписка, Помощь, Партнёрка per user-commands.yaml
-- [ ] T084 [P] [US6] Add async "Моя подписка" handler to bot/handlers/menu.py that queries subscription status and displays appropriate message/keyboard based on status (active/expired/guest) per user-commands.yaml
-- [ ] T085 [P] [US6] Add async "Помощь" handler to bot/handlers/menu.py that displays FAQ text with support contact per user-commands.yaml
-- [ ] T086 [P] [US6] Add async "Тарифы" handler to bot/handlers/menu.py that displays pricing options (same as /start) per user-commands.yaml
-- [ ] T087 [US6] Create bot/routers/user_router.py and register menu handlers, integrate into bot/main.py dispatcher
+- [X] T083 [P] [US6] Create bot/handlers/menu.py with async "Главное меню" message handler that displays reply keyboard with buttons: Тарифы, Моя подписка, Помощь, Партнёрка per user-commands.yaml
+- [X] T084 [P] [US6] Add async "Моя подписка" handler to bot/handlers/menu.py that queries subscription status and displays appropriate message/keyboard based on status (active/expired/guest) per user-commands.yaml
+- [X] T085 [P] [US6] Add async "Помощь" handler to bot/handlers/menu.py that displays FAQ text with support contact per user-commands.yaml
+- [X] T086 [P] [US6] Add async "Тарифы" handler to bot/handlers/menu.py that displays pricing options (same as /start) per user-commands.yaml
+- [X] T087 [US6] Create bot/routers/user_router.py and register menu handlers, integrate into bot/main.py dispatcher
 
 **Acceptance Criteria**:
 - ✅ Main menu displays with persistent reply keyboard
@@ -325,8 +325,8 @@ This document provides a dependency-ordered, actionable task list for implementi
 
 ### Tasks
 
-- [ ] T088 Add comprehensive error handling to all bot handlers: wrap in try/except, log errors, send user-friendly fallback messages, prevent bot crashes
-- [ ] T089 Configure production logging in bot/main.py: file rotation, log levels (INFO for production, DEBUG for development), structured logging with timestamps and request context
+- [X] T088 Add comprehensive error handling to all bot handlers: wrap in try/except, log errors, send user-friendly fallback messages, prevent bot crashes
+- [X] T089 Configure production logging in bot/main.py: file rotation, log levels (INFO for production, DEBUG for development), structured logging with timestamps and request context
 
 **Acceptance Criteria**:
 - ✅ All handlers have try/except blocks with logging

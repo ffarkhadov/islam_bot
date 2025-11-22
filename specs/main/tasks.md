@@ -176,15 +176,15 @@ This document provides a dependency-ordered, actionable task list for implementi
 
 ### Tasks
 
-- [ ] T043 [P] [US3] Add async revoke_channel_access(bot, user_id, channel_id) function to bot/services/channel_service.py that calls ban_chat_member + unban_chat_member per research.md
-- [ ] T044 [P] [US3] Add async send_expiration_reminder_1hour(bot, user, expiration_date) function to bot/services/notification_service.py with text per scheduled-tasks.yaml
-- [ ] T045 [P] [US3] Add async send_expiration_reminder_24hours(bot, user, expiration_date) function to bot/services/notification_service.py with video per scheduled-tasks.yaml
-- [ ] T046 [US3] Create bot/schedulers/expiration_checker.py with async check_subscription_expirations() function that queries users with status='active' AND subscription_end_at < now(), updates to 'expired', revokes channel access per scheduled-tasks.yaml
-- [ ] T047 [US3] Add grace period expiration logic to bot/schedulers/expiration_checker.py that queries status='grace_period' AND grace_period_end < now(), updates to 'expired', revokes access
-- [ ] T048 [US3] Add reminder scheduling to bot/schedulers/expiration_checker.py using APScheduler DateTrigger for 1 hour and 24 hours after expiration per scheduled-tasks.yaml
-- [ ] T049 [US3] Create bot/schedulers/reminder_sender.py with async send_scheduled_reminder(user_id, reminder_type) function that checks user status before sending
-- [ ] T050 [US3] Register expiration_checker in bot/main.py with APScheduler IntervalTrigger(minutes=5, max_instances=1) per scheduled-tasks.yaml
-- [ ] T051 [US3] Add cancellation logic to reminder scheduler: if user renews before reminder fires, cancel APScheduler job by job_id stored in database
+- [X] T043 [P] [US3] Add async revoke_channel_access(bot, user_id, channel_id) function to bot/services/channel_service.py that calls ban_chat_member + unban_chat_member per research.md
+- [X] T044 [P] [US3] Add async send_expiration_reminder_1hour(bot, user, expiration_date) function to bot/services/notification_service.py with text per scheduled-tasks.yaml
+- [X] T045 [P] [US3] Add async send_expiration_reminder_24hours(bot, user, expiration_date) function to bot/services/notification_service.py with video per scheduled-tasks.yaml
+- [X] T046 [US3] Create bot/schedulers/expiration_checker.py with async check_subscription_expirations() function that queries users with status='active' AND subscription_end_at < now(), updates to 'expired', revokes channel access per scheduled-tasks.yaml
+- [X] T047 [US3] Add grace period expiration logic to bot/schedulers/expiration_checker.py that queries status='grace_period' AND grace_period_end < now(), updates to 'expired', revokes access
+- [X] T048 [US3] Add reminder scheduling to bot/schedulers/expiration_checker.py using APScheduler DateTrigger for 1 hour and 24 hours after expiration per scheduled-tasks.yaml
+- [X] T049 [US3] Create bot/schedulers/reminder_sender.py with async send_scheduled_reminder(user_id, reminder_type) function that checks user status before sending
+- [X] T050 [US3] Register expiration_checker in bot/main.py with APScheduler IntervalTrigger(minutes=5, max_instances=1) per scheduled-tasks.yaml
+- [X] T051 [US3] Add cancellation logic to reminder scheduler: if user renews before reminder fires, cancel APScheduler job by job_id stored in database
 
 **Acceptance Criteria**:
 - ✅ Periodic task runs every 5 minutes without overlap (max_instances=1)

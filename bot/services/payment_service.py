@@ -154,10 +154,26 @@ async def process_successful_payment(
     if is_recurring:
         user.payment_profile_id = payment_profile_id
     
-    # Calculate partner commission if referral
+    # Calculate and credit partner commission if referral
     partner_commission_rub = None
     if referral_code:
-        partner_commission_rub = int(tariff.price_rub * config.partner_commission_rate)
+        from bot.services.partner_service import (
+            credit_partner_commission,
+            get_partner_by_referral_code,
+        )
+        
+        partner = await get_partner_by_referral_code(session, referral_code)
+        if partner:
+            try:
+                await credit_partner_commission(
+                    session, payment, partner, config.partner_commission_rate
+                )
+                partner_commission_rub = int(tariff.price_rub * config.partner_commission_rate)
+                print(f"Credited {partner_commission_rub} rub to partner {partner.id}")
+            except ValueError as e:
+                print(f"Error crediting commission: {e}")
+        else:
+            print(f"Partner not found for referral code: {referral_code}")
     
     # Create payment record (with idempotency key)
     payment = Payment(

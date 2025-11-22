@@ -11,7 +11,7 @@ from aiogram.enums import ParseMode
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from bot.config import config
-from bot.handlers import payment, start
+from bot.handlers import partner, payment, start
 from bot.routers.payment_router import setup_webhook_routes
 from bot.utils.database import dispose_engine
 

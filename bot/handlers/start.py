@@ -73,8 +73,12 @@ async def start_command(message: Message) -> None:
                 reply_markup=keyboard
             )
         
-        # TODO: Store referral_code in session/FSM for attribution at payment
-        # For now, we'll pass it through callback_data or store in temporary storage
+        # Store referral code in FSM state for later attribution
+        if referral_code:
+            from aiogram.fsm.context import FSMContext
+            # Note: state would need to be passed as parameter
+            # For now, we log it - full FSM integration needed
+            print(f"Referral code detected: {referral_code} for user {user.id}")
         
     except Exception as e:
         # Error handling

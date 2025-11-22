@@ -8,6 +8,7 @@ from aiohttp import web
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from bot.config import config
 from bot.handlers import payment, start
@@ -25,11 +26,13 @@ logger = logging.getLogger(__name__)
 
 # Global bot instance (for webhook access)
 bot: Bot
+# Global scheduler instance
+scheduler: AsyncIOScheduler
 
 
 async def main() -> None:
     """Initialize bot and start polling"""
-    global bot
+    global bot, scheduler
     
     # Initialize Bot instance
     bot = Bot(
@@ -44,6 +47,11 @@ async def main() -> None:
     dp.include_router(start.router)
     dp.include_router(payment.router)
     
+    # Initialize and start scheduler
+    scheduler = AsyncIOScheduler()
+    scheduler.start()
+    logger.info("Scheduler started")
+    
     logger.info("Bot started successfully")
     logger.info(f"Admin IDs: {config.admin_ids_list}")
     
@@ -52,6 +60,7 @@ async def main() -> None:
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
         # Cleanup
+        scheduler.shutdown(wait=True)
         await bot.session.close()
         await dispose_engine()
         logger.info("Bot stopped")

@@ -83,12 +83,35 @@ async def payment_webhook_handler(request: web.Request) -> web.Response:
                     # Duplicate webhook, already handled
                     return web.json_response({"status": "duplicate"})
                 
+                # Get user for notifications
+                from sqlalchemy import select
+                from bot.models import User
+                
+                user_id = webhook_data.get("metadata", {}).get("user_id")
+                if not user_id:
+                    return web.json_response({"error": "Missing user_id"}, status=400)
+                
+                result = await session.execute(
+                    select(User).where(User.telegram_id == user_id)
+                )
+                user = result.scalar_one_or_none()
+                
+                if not user:
+                    return web.json_response({"error": "User not found"}, status=404)
+                
                 # Grant channel access
                 from bot.main import bot  # Import bot instance
                 
-                user_id = webhook_data.get("metadata", {}).get("user_id")
-                if user_id:
-                    try:
+                try:
+                    # Check if this is a renewal (user already has subscription history)
+                    is_renewal = len(user.subscriptions) > 1
+                    
+                    if is_renewal and user.subscription_end_at:
+                        # Send renewal success notification
+                        from bot.services.notification_service import send_renewal_success
+                        await send_renewal_success(bot, user, user.subscription_end_at)
+                    else:
+                        # First-time subscription - grant channel access
                         invite_link = await grant_channel_access(
                             bot, user_id, config.private_channel_id
                         )
@@ -111,8 +134,8 @@ async def payment_webhook_handler(request: web.Request) -> web.Response:
                             "Ваша подписка активирована. Нажмите кнопку ниже для входа в канал:",
                             reply_markup=keyboard
                         )
-                    except Exception as e:
-                        print(f"Error granting channel access: {e}")
+                except Exception as e:
+                    print(f"Error in post-payment notification: {e}")
                 
                 return web.json_response({"status": "success"})
                 
@@ -124,8 +147,43 @@ async def payment_webhook_handler(request: web.Request) -> web.Response:
             )
     
     elif event == "payment.failed":
-        # Handle payment failure (Phase 4)
-        return web.json_response({"status": "acknowledged"})
+        # Handle payment failure
+        try:
+            async with get_session() as session:
+                from bot.services.payment_service import handle_payment_failure
+                from bot.services.notification_service import send_payment_failure
+                from sqlalchemy import select
+                from bot.models import User
+                
+                # Process payment failure
+                await handle_payment_failure(session, webhook_data)
+                
+                # Get user for notification
+                user_id = webhook_data.get("metadata", {}).get("user_id")
+                if not user_id:
+                    return web.json_response({"error": "Missing user_id"}, status=400)
+                
+                result = await session.execute(
+                    select(User).where(User.telegram_id == user_id)
+                )
+                user = result.scalar_one_or_none()
+                
+                if not user:
+                    return web.json_response({"error": "User not found"}, status=404)
+                
+                # Send failure notification
+                from bot.main import bot
+                failure_reason = webhook_data.get("failure_reason", "Unknown")
+                await send_payment_failure(bot, user, failure_reason)
+                
+                return web.json_response({"status": "acknowledged"})
+                
+        except Exception as e:
+            print(f"Error handling payment failure: {e}")
+            return web.json_response(
+                {"error": str(e)},
+                status=500
+            )
     
     else:
         return web.json_response(

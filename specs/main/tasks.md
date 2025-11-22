@@ -104,20 +104,20 @@ This document provides a dependency-ordered, actionable task list for implementi
 ### Tasks
 
 - [ ] T020 [US1] Apply alembic migration to create database schema: alembic upgrade head
-- [ ] T021 [US1] Create database seed script bot/scripts/seed_tariffs.py to insert 3 tariff records (1 month - 1500 rub, 6 months - 8000 rub, 12 months - 10000 rub)
-- [ ] T022 [P] [US1] Create bot/services/subscription_service.py with async get_user_by_telegram_id(session, telegram_id) -> User | None function
-- [ ] T023 [P] [US1] Add async create_or_get_user(session, telegram_id, username) -> User function to bot/services/subscription_service.py
-- [ ] T024 [P] [US1] Add async get_all_active_tariffs(session) -> list[Tariff] function to bot/services/subscription_service.py
-- [ ] T025 [P] [US1] Add async get_tariff_by_id(session, tariff_id) -> Tariff | None function to bot/services/subscription_service.py
-- [ ] T026 [P] [US1] Create bot/services/payment_service.py with async create_payment_order_lava(user_id, tariff, payment_method, referral_code) -> dict function that calls lava.top API and returns payment URL
-- [ ] T027 [P] [US1] Add async process_successful_payment(session, webhook_data) -> bool function to bot/services/payment_service.py implementing idempotency check, Payment creation, Subscription creation, User status update per payment-handlers.yaml contract
-- [ ] T028 [P] [US1] Create bot/services/channel_service.py with async grant_channel_access(bot, user_id, channel_id) -> str function that generates single-use invite link via createChatInviteLink(member_limit=1)
-- [ ] T029 [P] [US1] Create bot/handlers/start.py with async /start command handler that creates user if not exists, checks for referral parameter, displays welcome video + pricing keyboard per user-commands.yaml contract
-- [ ] T030 [P] [US1] Create bot/handlers/payment.py with async callback handler for "buy:tariff:{duration_months}" that displays payment method selection keyboard per user-commands.yaml contract
-- [ ] T031 [P] [US1] Add async callback handler for "payment:card:{tariff_id}" to bot/handlers/payment.py that creates lava.top payment order and sends payment URL per payment-handlers.yaml contract
-- [ ] T032 [P] [US1] Add async callback handler for "payment:crypto:{tariff_id}" to bot/handlers/payment.py that creates lava.top crypto payment order per payment-handlers.yaml contract
-- [ ] T033 [US1] Create bot/routers/payment_router.py with webhook endpoint POST /webhooks/lava/payment that verifies HMAC signature, calls process_successful_payment, grants channel access, sends notification per payment-handlers.yaml contract
-- [ ] T034 [US1] Create bot/main.py with aiogram Bot and Dispatcher initialization, register all routers, start polling, and graceful shutdown handling
+- [X] T021 [US1] Create database seed script bot/scripts/seed_tariffs.py to insert 3 tariff records (1 month - 1500 rub, 6 months - 8000 rub, 12 months - 10000 rub)
+- [X] T022 [P] [US1] Create bot/services/subscription_service.py with async get_user_by_telegram_id(session, telegram_id) -> User | None function
+- [X] T023 [P] [US1] Add async create_or_get_user(session, telegram_id, username) -> User function to bot/services/subscription_service.py
+- [X] T024 [P] [US1] Add async get_all_active_tariffs(session) -> list[Tariff] function to bot/services/subscription_service.py
+- [X] T025 [P] [US1] Add async get_tariff_by_id(session, tariff_id) -> Tariff | None function to bot/services/subscription_service.py
+- [X] T026 [P] [US1] Create bot/services/payment_service.py with async create_payment_order_lava(user_id, tariff, payment_method, referral_code) -> dict function that calls lava.top API and returns payment URL
+- [X] T027 [P] [US1] Add async process_successful_payment(session, webhook_data) -> bool function to bot/services/payment_service.py implementing idempotency check, Payment creation, Subscription creation, User status update per payment-handlers.yaml contract
+- [X] T028 [P] [US1] Create bot/services/channel_service.py with async grant_channel_access(bot, user_id, channel_id) -> str function that generates single-use invite link via createChatInviteLink(member_limit=1)
+- [X] T029 [P] [US1] Create bot/handlers/start.py with async /start command handler that creates user if not exists, checks for referral parameter, displays welcome video + pricing keyboard per user-commands.yaml contract
+- [X] T030 [P] [US1] Create bot/handlers/payment.py with async callback handler for "buy:tariff:{duration_months}" that displays payment method selection keyboard per user-commands.yaml contract
+- [X] T031 [P] [US1] Add async callback handler for "payment:card:{tariff_id}" to bot/handlers/payment.py that creates lava.top payment order and sends payment URL per payment-handlers.yaml contract
+- [X] T032 [P] [US1] Add async callback handler for "payment:crypto:{tariff_id}" to bot/handlers/payment.py that creates lava.top crypto payment order per payment-handlers.yaml contract
+- [X] T033 [US1] Create bot/routers/payment_router.py with webhook endpoint POST /webhooks/lava/payment that verifies HMAC signature, calls process_successful_payment, grants channel access, sends notification per payment-handlers.yaml contract
+- [X] T034 [US1] Create bot/main.py with aiogram Bot and Dispatcher initialization, register all routers, start polling, and graceful shutdown handling
 
 **Acceptance Criteria**:
 - ✅ /start displays welcome video with 3 pricing buttons

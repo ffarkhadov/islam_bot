@@ -211,19 +211,19 @@ This document provides a dependency-ordered, actionable task list for implementi
 
 ### Tasks
 
-- [ ] T052 [P] [US4] Create bot/services/partner_service.py with async create_partner(session, user_id) -> Partner function that generates unique referral_code (UUID-based) and creates Partner record
-- [ ] T053 [P] [US4] Add async get_partner_by_user_id(session, user_id) -> Partner | None function to bot/services/partner_service.py
-- [ ] T054 [P] [US4] Add async get_partner_by_referral_code(session, code) -> Partner | None function to bot/services/partner_service.py
-- [ ] T055 [P] [US4] Add async credit_partner_commission(session, payment, partner, commission_rate=0.20) function to bot/services/partner_service.py that creates Referral record, updates Partner balances, prevents self-referral per partner-handlers.yaml
-- [ ] T056 [P] [US4] Add async create_withdrawal_request(session, partner_id, amount, payment_details) -> PartnerWithdrawal function to bot/services/partner_service.py with balance validation
-- [ ] T057 [P] [US4] Create bot/handlers/partner.py with async /partner command handler that checks if user is partner, displays dashboard or registration prompt per partner-handlers.yaml
-- [ ] T058 [P] [US4] Add async callback handler "partner:register" to bot/handlers/partner.py that creates Partner record and displays referral link per partner-handlers.yaml
-- [ ] T059 [P] [US4] Add async callback handler "partner:link" to bot/handlers/partner.py that displays referral URL: https://t.me/{bot_username}?start={referral_code}
-- [ ] T060 [P] [US4] Add async callback handler "partner:earnings" to bot/handlers/partner.py that queries Referral records and displays earnings history per partner-handlers.yaml
-- [ ] T061 [US4] Add FSM-based withdrawal flow to bot/handlers/partner.py: "partner:withdraw" → WAITING_WITHDRAWAL_AMOUNT → WAITING_PAYMENT_DETAILS → create_withdrawal_request per partner-handlers.yaml
-- [ ] T062 [US4] Update bot/handlers/start.py to detect referral parameter in /start command, extract partner code, store in session for attribution at payment per user-commands.yaml
-- [ ] T063 [US4] Update bot/services/payment_service.py process_successful_payment to call credit_partner_commission when referral_code present in payment metadata per payment-handlers.yaml
-- [ ] T064 [US4] Create bot/routers/partner_router.py and register all partner handlers, integrate into bot/main.py dispatcher
+- [X] T052 [P] [US4] Create bot/services/partner_service.py with async create_partner(session, user_id) -> Partner function that generates unique referral_code (UUID-based) and creates Partner record
+- [X] T053 [P] [US4] Add async get_partner_by_user_id(session, user_id) -> Partner | None function to bot/services/partner_service.py
+- [X] T054 [P] [US4] Add async get_partner_by_referral_code(session, code) -> Partner | None function to bot/services/partner_service.py
+- [X] T055 [P] [US4] Add async credit_partner_commission(session, payment, partner, commission_rate=0.20) function to bot/services/partner_service.py that creates Referral record, updates Partner balances, prevents self-referral per partner-handlers.yaml
+- [X] T056 [P] [US4] Add async create_withdrawal_request(session, partner_id, amount, payment_details) -> PartnerWithdrawal function to bot/services/partner_service.py with balance validation
+- [X] T057 [P] [US4] Create bot/handlers/partner.py with async /partner command handler that checks if user is partner, displays dashboard or registration prompt per partner-handlers.yaml
+- [X] T058 [P] [US4] Add async callback handler "partner:register" to bot/handlers/partner.py that creates Partner record and displays referral link per partner-handlers.yaml
+- [X] T059 [P] [US4] Add async callback handler "partner:link" to bot/handlers/partner.py that displays referral URL: https://t.me/{bot_username}?start={referral_code}
+- [X] T060 [P] [US4] Add async callback handler "partner:earnings" to bot/handlers/partner.py that queries Referral records and displays earnings history per partner-handlers.yaml
+- [X] T061 [US4] Add FSM-based withdrawal flow to bot/handlers/partner.py: "partner:withdraw" → WAITING_WITHDRAWAL_AMOUNT → WAITING_PAYMENT_DETAILS → create_withdrawal_request per partner-handlers.yaml
+- [X] T062 [US4] Update bot/handlers/start.py to detect referral parameter in /start command, extract partner code, store in session for attribution at payment per user-commands.yaml
+- [X] T063 [US4] Update bot/services/payment_service.py process_successful_payment to call credit_partner_commission when referral_code present in payment metadata per payment-handlers.yaml
+- [X] T064 [US4] Create bot/routers/partner_router.py and register all partner handlers, integrate into bot/main.py dispatcher
 
 **Acceptance Criteria**:
 - ✅ /partner displays "Become Partner" button for non-partners

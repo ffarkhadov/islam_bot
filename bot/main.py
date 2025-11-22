@@ -46,6 +46,7 @@ async def main() -> None:
     # Register routers
     dp.include_router(start.router)
     dp.include_router(payment.router)
+    dp.include_router(partner.router)
     
     # Initialize and start scheduler
     scheduler = AsyncIOScheduler()

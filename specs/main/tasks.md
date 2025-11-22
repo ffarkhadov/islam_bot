@@ -74,17 +74,17 @@ This document provides a dependency-ordered, actionable task list for implementi
 
 ### Tasks
 
-- [ ] T008 Create bot/config.py with pydantic-settings BaseSettings class loading all environment variables from .env with type validation
-- [ ] T009 Create bot/utils/database.py with create_async_engine (pool_size=20, max_overflow=10), async_sessionmaker, and get_session() async context manager
-- [ ] T010 [P] Create bot/models/__init__.py importing Base and all model classes
-- [ ] T011 [P] Create bot/models/user.py with User SQLAlchemy model (id, telegram_id, username, status enum, subscription_end_at, payment_profile_id, created_at, updated_at) with indexes per data-model.md
-- [ ] T012 [P] Create bot/models/subscription.py with Tariff model (id, name, duration_months, price_rub, is_active) and Subscription model (id, user_id FK, tariff_id FK, start_date, end_date, payment_method enum, is_recurring) with relationships
-- [ ] T013 [P] Create bot/models/payment.py with Payment model (id, idempotency_key unique, user_id FK, subscription_id FK, amount_rub, payment_method, payment_profile_id, status enum, referral_code, partner_commission_rub, created_at, completed_at) with indexes
-- [ ] T014 [P] Create bot/models/partner.py with Partner model (id, user_id FK unique, referral_code unique, total_referrals, total_earned_rub, available_balance_rub, created_at) and Referral model (id, partner_id FK, referred_user_id FK, subscription_id FK, commission_rub, commission_rate, created_at)
-- [ ] T015 [P] Create bot/models/withdrawal.py with PartnerWithdrawal model (id, partner_id FK, amount_rub, payment_details text, status enum, admin_notes, created_at, processed_at, processed_by_admin_id)
-- [ ] T016 [P] Create bot/models/activation.py with ActivationLink model (id, code unique, max_activations, current_activations, duration_months, created_by_admin_id, expiry_date, created_at)
-- [ ] T017 [P] Create bot/models/broadcast.py with Broadcast model (id, message_text, media_file_id, target_segment enum, status enum, scheduled_time, sent_at, recipient_count, created_by_admin_id, created_at)
-- [ ] T018 Configure alembic/env.py for async SQLAlchemy with target_metadata = Base.metadata and run_async wrapper
+- [X] T008 Create bot/config.py with pydantic-settings BaseSettings class loading all environment variables from .env with type validation
+- [X] T009 Create bot/utils/database.py with create_async_engine (pool_size=20, max_overflow=10), async_sessionmaker, and get_session() async context manager
+- [X] T010 [P] Create bot/models/__init__.py importing Base and all model classes
+- [X] T011 [P] Create bot/models/user.py with User SQLAlchemy model (id, telegram_id, username, status enum, subscription_end_at, payment_profile_id, created_at, updated_at) with indexes per data-model.md
+- [X] T012 [P] Create bot/models/subscription.py with Tariff model (id, name, duration_months, price_rub, is_active) and Subscription model (id, user_id FK, tariff_id FK, start_date, end_date, payment_method enum, is_recurring) with relationships
+- [X] T013 [P] Create bot/models/payment.py with Payment model (id, idempotency_key unique, user_id FK, subscription_id FK, amount_rub, payment_method, payment_profile_id, status enum, referral_code, partner_commission_rub, created_at, completed_at) with indexes
+- [X] T014 [P] Create bot/models/partner.py with Partner model (id, user_id FK unique, referral_code unique, total_referrals, total_earned_rub, available_balance_rub, created_at) and Referral model (id, partner_id FK, referred_user_id FK, subscription_id FK, commission_rub, commission_rate, created_at)
+- [X] T015 [P] Create bot/models/withdrawal.py with PartnerWithdrawal model (id, partner_id FK, amount_rub, payment_details text, status enum, admin_notes, created_at, processed_at, processed_by_admin_id)
+- [X] T016 [P] Create bot/models/activation.py with ActivationLink model (id, code unique, max_activations, current_activations, duration_months, created_by_admin_id, expiry_date, created_at)
+- [X] T017 [P] Create bot/models/broadcast.py with Broadcast model (id, message_text, media_file_id, target_segment enum, status enum, scheduled_time, sent_at, recipient_count, created_by_admin_id, created_at)
+- [X] T018 Configure alembic/env.py for async SQLAlchemy with target_metadata = Base.metadata and run_async wrapper
 - [ ] T019 Generate initial alembic migration: alembic revision --autogenerate -m "Initial schema with all models" and verify migration file includes all tables, constraints, and indexes from data-model.md
 
 **Completion Criteria**: All models defined with type hints, database engine configured, alembic migration ready to apply.

@@ -1,6 +1,9 @@
 # Telegram Bot Framework
 aiogram==3.13.1
 
+# HTTP Client
+aiohttp==3.9.1
+
 # Database
 sqlalchemy[asyncio]==2.0.23
 asyncpg==0.29.0

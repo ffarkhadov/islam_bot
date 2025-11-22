@@ -1,0 +1,11 @@
+Generic single-database configuration with async support.
+
+To generate migrations:
+    alembic revision --autogenerate -m "description"
+
+To apply migrations:
+    alembic upgrade head
+
+To rollback:
+    alembic downgrade -1
+

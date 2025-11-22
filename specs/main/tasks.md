@@ -52,12 +52,12 @@ This document provides a dependency-ordered, actionable task list for implementi
 
 ### Tasks
 
-- [ ] T001 Create project directory structure per plan.md (bot/, bot/models/, bot/services/, bot/handlers/, bot/routers/, bot/middlewares/, bot/schedulers/, bot/utils/, alembic/, tests/)
-- [ ] T002 Create requirements.txt with pinned dependencies: aiogram==3.13.1, sqlalchemy[asyncio], asyncpg, alembic, pydantic-settings, apscheduler, python-dotenv, black, ruff, mypy, pytest, pytest-asyncio
-- [ ] T003 Create .gitignore file with patterns for .env, __pycache__, *.pyc, venv/, .venv/, alembic/versions/*.pyc, logs/, .mypy_cache/
-- [ ] T004 Create .env.example template with all required environment variables (BOT_TOKEN, DATABASE_URL, ADMIN_IDS, LAVA_API_KEY, LAVA_API_SECRET, LAVA_WEBHOOK_SECRET, PRIVATE_CHANNEL_ID, PARTNER_COMMISSION_RATE, WELCOME_VIDEO_FILE_ID, EXPIRATION_REMINDER_VIDEO_FILE_ID)
-- [ ] T005 Create README.md with project description, setup instructions, and links to design documents in specs/main/
-- [ ] T006 Initialize git repository and create initial commit with project structure
+- [X] T001 Create project directory structure per plan.md (bot/, bot/models/, bot/services/, bot/handlers/, bot/routers/, bot/middlewares/, bot/schedulers/, bot/utils/, alembic/, tests/)
+- [X] T002 Create requirements.txt with pinned dependencies: aiogram==3.13.1, sqlalchemy[asyncio], asyncpg, alembic, pydantic-settings, apscheduler, python-dotenv, black, ruff, mypy, pytest, pytest-asyncio
+- [X] T003 Create .gitignore file with patterns for .env, __pycache__, *.pyc, venv/, .venv/, alembic/versions/*.pyc, logs/, .mypy_cache/
+- [X] T004 Create .env.example template with all required environment variables (BOT_TOKEN, DATABASE_URL, ADMIN_IDS, LAVA_API_KEY, LAVA_API_SECRET, LAVA_WEBHOOK_SECRET, PRIVATE_CHANNEL_ID, PARTNER_COMMISSION_RATE, WELCOME_VIDEO_FILE_ID, EXPIRATION_REMINDER_VIDEO_FILE_ID)
+- [X] T005 Create README.md with project description, setup instructions, and links to design documents in specs/main/
+- [X] T006 Initialize git repository and create initial commit with project structure
 - [ ] T007 Create virtual environment and install dependencies: python -m venv venv && pip install -r requirements.txt
 
 **Completion Criteria**: Project structure exists, dependencies installed, .env.example documented.

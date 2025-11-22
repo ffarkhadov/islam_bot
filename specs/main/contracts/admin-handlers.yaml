@@ -1,0 +1,516 @@
+# Admin Panel Handlers Contract
+# Defines administrative operations and management interfaces
+
+admin_command:
+  trigger: "/admin"
+  description: "Access admin panel (authorization required)"
+  preconditions:
+    - "user.telegram_id in config.admin_ids"
+  input:
+    command: "/admin"
+  output:
+    type: "text_with_keyboard"
+    if_authorized:
+      text: |
+        🔐 Панель администратора
+        
+        Выберите действие:
+      keyboard:
+        inline:
+          - - text: "📊 Статистика"
+              callback_data: "admin:stats"
+          - - text: "📢 Рассылка"
+              callback_data: "admin:broadcast"
+          - - text: "🎁 Выдать подписку"
+              callback_data: "admin:activation"
+          - - text: "💰 Заявки на вывод"
+              callback_data: "admin:withdrawals"
+    if_not_authorized:
+      text: "⛔ Доступ запрещён"
+  side_effects:
+    - "Check admin authorization via config.admin_ids"
+    - "Log admin access attempt"
+  errors: []
+
+---
+
+admin_statistics:
+  trigger: "callback_query: admin:stats"
+  description: "Display bot usage statistics"
+  preconditions:
+    - "Admin authorized"
+  input:
+    callback_data: "admin:stats"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      📊 Статистика бота
+      
+      👥 Пользователи:
+      - Всего: {total_users}
+      - Активных подписчиков: {active_count}
+      - Истёкших: {expired_count}
+      - Гостей (не платили): {guest_count}
+      
+      💰 Финансы:
+      - Общий доход: {total_revenue_rub} руб
+      - Доход за месяц: {monthly_revenue_rub} руб
+      - Средний чек: {avg_payment_rub} руб
+      
+      🤝 Партнёры:
+      - Всего партнёров: {partner_count}
+      - Активных рефералов: {referral_count}
+      - Выплачено комиссий: {total_commissions_rub} руб
+      
+      Обновлено: {timestamp}
+    keyboard:
+      inline:
+        - - text: "Обновить"
+            callback_data: "admin:stats"
+        - - text: "Назад"
+            callback_data: "admin:menu"
+  side_effects:
+    - "Query User counts by status"
+    - "Query Payment totals and averages"
+    - "Query Partner and Referral statistics"
+  errors:
+    - scenario: "Database query timeout"
+      response: "Send: 'Ошибка загрузки статистики. Попробуйте позже.'"
+
+---
+
+admin_broadcast_start:
+  trigger: "callback_query: admin:broadcast"
+  description: "Initiate broadcast creation flow"
+  preconditions:
+    - "Admin authorized"
+  input:
+    callback_data: "admin:broadcast"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      📢 Создание рассылки
+      
+      Выберите сегмент пользователей:
+    keyboard:
+      inline:
+        - - text: "Всем"
+            callback_data: "admin:broadcast:segment:all"
+        - - text: "Подписчикам"
+            callback_data: "admin:broadcast:segment:active"
+        - - text: "Исключая подписчиков"
+            callback_data: "admin:broadcast:segment:non_subscribers"
+        - - text: "Просрочившим"
+            callback_data: "admin:broadcast:segment:expired"
+        - - text: "Не платившим"
+            callback_data: "admin:broadcast:segment:never_paid"
+        - - text: "Отмена"
+            callback_data: "admin:menu"
+  side_effects: []
+  errors: []
+
+---
+
+admin_broadcast_segment_select:
+  trigger: "callback_query: admin:broadcast:segment:{segment}"
+  description: "Select target segment and request message content"
+  preconditions:
+    - "Admin authorized"
+  input:
+    callback_data: "admin:broadcast:segment:{segment}"
+  output:
+    type: "text"
+    text: |
+      Выбран сегмент: {segment_name}
+      
+      Отправьте сообщение для рассылки (текст, фото, видео, или текст с медиа).
+      
+      Отправьте /cancel для отмены.
+  side_effects:
+    - "Set FSM state: WAITING_BROADCAST_MESSAGE"
+    - "Store segment in FSM data"
+  errors: []
+
+---
+
+admin_broadcast_message:
+  trigger: "Message: {content} (when FSM state = WAITING_BROADCAST_MESSAGE)"
+  description: "Receive broadcast message content"
+  preconditions:
+    - "FSM state = WAITING_BROADCAST_MESSAGE"
+  input:
+    type: "message (text, photo, video)"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      Предпросмотр рассылки:
+      
+      Сегмент: {segment_name}
+      Получателей: ~{recipient_count}
+      
+      Когда отправить?
+    keyboard:
+      inline:
+        - - text: "Отправить сейчас"
+            callback_data: "admin:broadcast:send:now"
+        - - text: "Запланировать"
+            callback_data: "admin:broadcast:schedule"
+        - - text: "Отмена"
+            callback_data: "admin:menu"
+  side_effects:
+    - "Store message content (text, media_file_id) in FSM data"
+    - "Query approximate recipient count for segment"
+    - "Set FSM state: WAITING_BROADCAST_TIMING"
+  errors: []
+
+---
+
+admin_broadcast_send_now:
+  trigger: "callback_query: admin:broadcast:send:now"
+  description: "Send broadcast immediately"
+  preconditions:
+    - "FSM state = WAITING_BROADCAST_TIMING"
+  input:
+    callback_data: "admin:broadcast:send:now"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      ✅ Рассылка запущена!
+      
+      Сегмент: {segment_name}
+      Получателей: {recipient_count}
+      
+      Прогресс будет отображаться здесь...
+    keyboard:
+      inline:
+        - - text: "Вернуться в меню"
+            callback_data: "admin:menu"
+  side_effects:
+    - "Create Broadcast record: status='sending', scheduled_time=NULL"
+    - "Start background task: iterate users in segment, send messages with rate limiting"
+    - "Update broadcast status to 'completed' when done"
+    - "Update recipient_count with actual sent count"
+    - "Clear FSM state"
+    - "Send completion notification to admin when finished"
+  errors:
+    - scenario: "Telegram API rate limit exceeded"
+      response: "Implement exponential backoff, continue sending"
+    - scenario: "User blocked bot"
+      response: "Skip user, increment failed_count, continue"
+
+---
+
+admin_broadcast_schedule:
+  trigger: "callback_query: admin:broadcast:schedule"
+  description: "Request schedule time for broadcast"
+  preconditions:
+    - "FSM state = WAITING_BROADCAST_TIMING"
+  input:
+    callback_data: "admin:broadcast:schedule"
+  output:
+    type: "text"
+    text: |
+      📅 Планирование рассылки
+      
+      Введите дату и время отправки в формате:
+      ДД.ММ.ГГГГ ЧЧ:ММ
+      
+      Например: 25.12.2025 15:30
+  side_effects:
+    - "Set FSM state: WAITING_SCHEDULE_TIME"
+  errors: []
+
+---
+
+admin_broadcast_schedule_time:
+  trigger: "Message: {datetime_str} (when FSM state = WAITING_SCHEDULE_TIME)"
+  description: "Parse and confirm scheduled broadcast time"
+  preconditions:
+    - "FSM state = WAITING_SCHEDULE_TIME"
+  input:
+    type: "text_message"
+    text: "{datetime_str}"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      ✅ Рассылка запланирована!
+      
+      Сегмент: {segment_name}
+      Время отправки: {scheduled_time}
+      Получателей: ~{recipient_count}
+    keyboard:
+      inline:
+        - - text: "Вернуться в меню"
+            callback_data: "admin:menu"
+  side_effects:
+    - "Parse datetime string (format: DD.MM.YYYY HH:MM)"
+    - "Validate: scheduled_time must be in future"
+    - "Create Broadcast record: status='scheduled', scheduled_time"
+    - "Register APScheduler job to send at scheduled_time"
+    - "Clear FSM state"
+  errors:
+    - scenario: "Invalid datetime format"
+      response: "Send: 'Неверный формат. Используйте: ДД.ММ.ГГГГ ЧЧ:ММ'"
+    - scenario: "Scheduled time in past"
+      response: "Send: 'Время должно быть в будущем'"
+
+---
+
+admin_activation_create:
+  trigger: "callback_query: admin:activation"
+  description: "Generate manual activation link"
+  preconditions:
+    - "Admin authorized"
+  input:
+    callback_data: "admin:activation"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      🎁 Создание активационной ссылки
+      
+      Выберите срок подписки:
+    keyboard:
+      inline:
+        - - text: "1 месяц"
+            callback_data: "admin:activation:duration:1"
+        - - text: "6 месяцев"
+            callback_data: "admin:activation:duration:6"
+        - - text: "12 месяцев"
+            callback_data: "admin:activation:duration:12"
+        - - text: "Отмена"
+            callback_data: "admin:menu"
+  side_effects: []
+  errors: []
+
+---
+
+admin_activation_duration:
+  trigger: "callback_query: admin:activation:duration:{months}"
+  description: "Request number of activations for link"
+  preconditions:
+    - "Admin authorized"
+  input:
+    callback_data: "admin:activation:duration:{months}"
+  output:
+    type: "text"
+    text: |
+      Срок: {months} месяц(ев)
+      
+      Введите количество активаций (сколько раз можно использовать ссылку):
+  side_effects:
+    - "Store duration_months in FSM data"
+    - "Set FSM state: WAITING_ACTIVATION_COUNT"
+  errors: []
+
+---
+
+admin_activation_count:
+  trigger: "Message: {count} (when FSM state = WAITING_ACTIVATION_COUNT)"
+  description: "Generate activation link with specified parameters"
+  preconditions:
+    - "FSM state = WAITING_ACTIVATION_COUNT"
+  input:
+    type: "text_message"
+    text: "{count}"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      ✅ Активационная ссылка создана!
+      
+      Ссылка: {activation_link}
+      
+      Параметры:
+      - Срок: {duration_months} месяц(ев)
+      - Активаций: {max_activations}
+      - Использовано: 0
+      
+      Скопируйте ссылку и отправьте пользователям.
+    keyboard:
+      inline:
+        - - text: "Вернуться в меню"
+            callback_data: "admin:menu"
+  side_effects:
+    - "Generate unique activation code (UUID)"
+    - "Create ActivationLink record: code, max_activations, duration_months, created_by_admin_id"
+    - "Build link: https://t.me/{bot_username}?start=activation_{code}"
+    - "Clear FSM state"
+  errors:
+    - scenario: "Invalid count format"
+      response: "Send: 'Введите число (количество активаций)'"
+    - scenario: "Count <= 0 or > 1000"
+      response: "Send: 'Количество должно быть от 1 до 1000'"
+
+---
+
+admin_withdrawals_list:
+  trigger: "callback_query: admin:withdrawals"
+  description: "Display pending withdrawal requests"
+  preconditions:
+    - "Admin authorized"
+  input:
+    callback_data: "admin:withdrawals"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      💰 Заявки на вывод средств
+      
+      Новых заявок: {pending_count}
+      
+      {withdrawal_list}
+    keyboard:
+      inline:
+        # For each withdrawal:
+        - - text: "#{withdrawal_id}: {partner_username} - {amount} руб"
+            callback_data: "admin:withdrawal:{withdrawal_id}"
+        # End list
+        - - text: "Обновить"
+            callback_data: "admin:withdrawals"
+        - - text: "Назад"
+            callback_data: "admin:menu"
+  side_effects:
+    - "Query PartnerWithdrawal records where status='new', order by created_at"
+    - "Format withdrawal list with partner info"
+  errors: []
+
+---
+
+admin_withdrawal_review:
+  trigger: "callback_query: admin:withdrawal:{withdrawal_id}"
+  description: "Review specific withdrawal request"
+  preconditions:
+    - "Admin authorized"
+  input:
+    callback_data: "admin:withdrawal:{withdrawal_id}"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      Заявка #{withdrawal_id}
+      
+      Партнёр: @{partner_username}
+      Сумма: {amount_rub} руб
+      Реквизиты: {payment_details}
+      Баланс партнёра: {partner_balance_rub} руб
+      Дата заявки: {created_at}
+    keyboard:
+      inline:
+        - - text: "✅ Одобрить"
+            callback_data: "admin:withdrawal:{withdrawal_id}:approve"
+          - text: "❌ Отклонить"
+            callback_data: "admin:withdrawal:{withdrawal_id}:reject"
+        - - text: "Назад к списку"
+            callback_data: "admin:withdrawals"
+  side_effects:
+    - "Query PartnerWithdrawal with partner details"
+  errors:
+    - scenario: "Withdrawal not found"
+      response: "Send: 'Заявка не найдена', redirect to list"
+
+---
+
+admin_withdrawal_approve:
+  trigger: "callback_query: admin:withdrawal:{withdrawal_id}:approve"
+  description: "Approve withdrawal request"
+  preconditions:
+    - "Admin authorized"
+    - "Withdrawal status = 'new'"
+  input:
+    callback_data: "admin:withdrawal:{withdrawal_id}:approve"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      ✅ Заявка #{withdrawal_id} одобрена
+      
+      Партнёр будет уведомлен.
+    keyboard:
+      inline:
+        - - text: "Вернуться к списку"
+            callback_data: "admin:withdrawals"
+  side_effects:
+    - "Begin database transaction:"
+      - "Update PartnerWithdrawal: status='approved', processed_at=now(), processed_by_admin_id"
+      - "Update Partner: available_balance_rub -= withdrawal.amount_rub"
+      - "Commit transaction"
+    - "Send notification to partner: 'Ваша заявка на вывод {amount} руб одобрена. Средства будут переведены в течение 24 часов.'"
+  errors:
+    - scenario: "Partner balance insufficient (edge case: concurrent withdrawal)"
+      response: "Rollback transaction, send admin: 'Ошибка: недостаточно средств на балансе партнёра'"
+    - scenario: "Withdrawal already processed"
+      response: "Send: 'Заявка уже обработана'"
+
+---
+
+admin_withdrawal_reject:
+  trigger: "callback_query: admin:withdrawal:{withdrawal_id}:reject"
+  description: "Request rejection reason"
+  preconditions:
+    - "Admin authorized"
+  input:
+    callback_data: "admin:withdrawal:{withdrawal_id}:reject"
+  output:
+    type: "text"
+    text: |
+      Отклонение заявки #{withdrawal_id}
+      
+      Введите причину отклонения (будет отправлена партнёру):
+  side_effects:
+    - "Store withdrawal_id in FSM data"
+    - "Set FSM state: WAITING_REJECTION_REASON"
+  errors: []
+
+---
+
+admin_withdrawal_reject_reason:
+  trigger: "Message: {reason} (when FSM state = WAITING_REJECTION_REASON)"
+  description: "Reject withdrawal with reason"
+  preconditions:
+    - "FSM state = WAITING_REJECTION_REASON"
+  input:
+    type: "text_message"
+    text: "{reason}"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      ❌ Заявка #{withdrawal_id} отклонена
+      
+      Партнёр будет уведомлен.
+    keyboard:
+      inline:
+        - - text: "Вернуться к списку"
+            callback_data: "admin:withdrawals"
+  side_effects:
+    - "Update PartnerWithdrawal: status='rejected', admin_notes={reason}, processed_at=now(), processed_by_admin_id"
+    - "Send notification to partner: 'Ваша заявка на вывод {amount} руб отклонена. Причина: {reason}. Средства возвращены на баланс.'"
+    - "Clear FSM state"
+  errors:
+    - scenario: "Withdrawal already processed"
+      response: "Send: 'Заявка уже обработана'"
+
+---
+
+admin_menu:
+  trigger: "callback_query: admin:menu"
+  description: "Return to admin main menu"
+  preconditions:
+    - "Admin authorized"
+  input:
+    callback_data: "admin:menu"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      🔐 Панель администратора
+      
+      Выберите действие:
+    keyboard:
+      inline:
+        - - text: "📊 Статистика"
+            callback_data: "admin:stats"
+        - - text: "📢 Рассылка"
+            callback_data: "admin:broadcast"
+        - - text: "🎁 Выдать подписку"
+            callback_data: "admin:activation"
+        - - text: "💰 Заявки на вывод"
+            callback_data: "admin:withdrawals"
+  side_effects:
+    - "Clear FSM state if any"
+  errors: []
+

@@ -1,0 +1,209 @@
+# Scheduled Tasks Contract
+# Defines periodic jobs and scheduled notification handlers
+
+subscription_expiration_checker:
+  trigger: "APScheduler IntervalTrigger (every 5 minutes)"
+  description: "Check for expired subscriptions and remove channel access"
+  preconditions: []
+  input:
+    type: "scheduled_job"
+    schedule: "*/5 * * * *"  # Every 5 minutes
+  output:
+    type: "none (background task)"
+  side_effects:
+    - "Query users: status='active' AND subscription_end_at < now()"
+    - "For each expired user:"
+      - "Update User: status='expired'"
+      - "Remove from channel: bot.ban_chat_member() + bot.unban_chat_member()"
+      - "Schedule 1-hour reminder: APScheduler one-time job at now() + 1 hour"
+      - "Schedule 24-hour reminder: APScheduler one-time job at now() + 24 hours"
+      - "Log expiration event"
+    - "Query users: status='grace_period' AND grace_period_end < now()"
+    - "For each grace period ended:"
+      - "Update User: status='expired'"
+      - "Remove from channel"
+      - "Schedule reminders (same as above)"
+  errors:
+    - scenario: "Database connection failure"
+      action: "Log error, skip this run, will retry in 5 minutes"
+    - scenario: "Telegram API error (can't remove user)"
+      action: "Log error, mark user as 'expired' anyway, notify admin"
+    - scenario: "Task takes > 5 minutes (overlap risk)"
+      action: "Use max_instances=1 in APScheduler to prevent overlap"
+
+---
+
+expiration_reminder_1hour:
+  trigger: "APScheduler DateTrigger (1 hour after expiration)"
+  description: "Send first reminder after subscription expires"
+  preconditions:
+    - "User status = 'expired'"
+    - "Scheduled by expiration_checker"
+  input:
+    type: "scheduled_job"
+    args:
+      user_id: "int"
+      expiration_date: "datetime"
+  output:
+    type: "telegram_message"
+    text: |
+      ⚠️ Подписка закончилась
+      
+      Ваша подписка истекла {expiration_date}.
+      
+      Продлите подписку, чтобы продолжить получать эксклюзивный контент!
+    keyboard:
+      inline:
+        - - text: "Продлить подписку"
+            callback_data: "buy:tariff:1"
+        - - text: "Выбрать тариф"
+            callback_data: "tariffs"
+  side_effects:
+    - "Send reminder message to user"
+    - "Log reminder sent"
+  errors:
+    - scenario: "User blocked bot"
+      action: "Mark user as 'bot_blocked' in logs, don't send 24h reminder"
+    - scenario: "User renewed subscription before reminder"
+      action: "Cancel reminder job, don't send message"
+
+---
+
+expiration_reminder_24hours:
+  trigger: "APScheduler DateTrigger (24 hours after expiration)"
+  description: "Send second reminder with video 24 hours after expiration"
+  preconditions:
+    - "User status still = 'expired'"
+    - "Scheduled by expiration_checker"
+  input:
+    type: "scheduled_job"
+    args:
+      user_id: "int"
+      expiration_date: "datetime"
+  output:
+    type: "video_with_text"
+    video_file_id: "${EXPIRATION_REMINDER_VIDEO_FILE_ID}"
+    text: |
+      🔔 Последнее напоминание
+      
+      Уже прошли сутки с момента истечения подписки ({expiration_date}).
+      
+      Не упустите возможность вернуться к эксклюзивному контенту!
+      
+      Специальные условия для повторной подписки ждут вас.
+    keyboard:
+      inline:
+        - - text: "Возобновить подписку"
+            callback_data: "buy:tariff:6"
+        - - text: "Все тарифы"
+            callback_data: "tariffs"
+  side_effects:
+    - "Send video reminder to user"
+    - "Log reminder sent"
+  errors:
+    - scenario: "User blocked bot"
+      action: "Log error, mark user"
+    - scenario: "User renewed subscription"
+      action: "Cancel job, don't send"
+
+---
+
+recurring_payment_attempt:
+  trigger: "APScheduler DateTrigger (3 days before subscription_end_at)"
+  description: "Trigger recurring payment via lava.top API"
+  preconditions:
+    - "User has payment_profile_id (card payment)"
+    - "Subscription is_recurring = True"
+  input:
+    type: "scheduled_job"
+    args:
+      user_id: "int"
+      subscription_id: "int"
+      payment_profile_id: "string"
+  output:
+    type: "API call to lava.top"
+  side_effects:
+    - "Call lava.top API: charge_recurring_payment(payment_profile_id, amount, tariff_id)"
+    - "lava.top will send webhook with success/failure result"
+    - "If API call fails immediately:"
+      - "Retry with exponential backoff (1h, 3h, 6h)"
+      - "After 3 days of failures, send manual notification to user"
+  errors:
+    - scenario: "lava.top API unavailable"
+      action: "Retry with backoff, log error"
+    - scenario: "payment_profile_id invalid"
+      action: "Send notification to user: 'Обновите способ оплаты', mark as grace_period"
+
+---
+
+scheduled_broadcast_sender:
+  trigger: "APScheduler DateTrigger (at scheduled_time from Broadcast record)"
+  description: "Send scheduled broadcast at specified time"
+  preconditions:
+    - "Broadcast status = 'scheduled'"
+  input:
+    type: "scheduled_job"
+    args:
+      broadcast_id: "int"
+  output:
+    type: "multiple_telegram_messages"
+  side_effects:
+    - "Update Broadcast: status='sending'"
+    - "Query users matching target_segment"
+    - "Iterate users, send message with rate limiting (30 msg/sec)"
+    - "Handle errors per user (blocked bot, invalid chat)"
+    - "Update Broadcast: status='completed', sent_at=now(), recipient_count"
+    - "Send notification to admin: 'Рассылка завершена: {recipient_count} получателей'"
+  errors:
+    - scenario: "Telegram API rate limit"
+      action: "Implement exponential backoff between batches"
+    - scenario: "User blocked bot"
+      action: "Skip user, continue with others"
+    - scenario: "Critical error (DB connection lost)"
+      action: "Pause broadcast, log error, notify admin, will resume on next run"
+
+---
+
+database_cleanup:
+  trigger: "APScheduler CronTrigger (daily at 3 AM)"
+  description: "Clean up old data and optimize database"
+  preconditions: []
+  input:
+    type: "scheduled_job"
+    schedule: "0 3 * * *"  # 3 AM daily
+  output:
+    type: "none"
+  side_effects:
+    - "Delete old broadcast records (> 1 year, status='completed')"
+    - "Archive old payments (> 2 years) to separate table (optional)"
+    - "Clean up expired activation links (expiry_date < now() AND current_activations >= max_activations)"
+    - "VACUUM ANALYZE database tables (PostgreSQL maintenance)"
+    - "Log cleanup statistics"
+  errors:
+    - scenario: "Database lock timeout"
+      action: "Skip this run, retry tomorrow"
+
+---
+
+partner_balance_audit:
+  trigger: "APScheduler CronTrigger (daily at 4 AM)"
+  description: "Audit partner balances for consistency"
+  preconditions: []
+  input:
+    type: "scheduled_job"
+    schedule: "0 4 * * *"
+  output:
+    type: "none"
+  side_effects:
+    - "For each Partner:"
+      - "Calculate expected_total_earned = SUM(Referral.commission_rub)"
+      - "Calculate expected_withdrawn = SUM(PartnerWithdrawal.amount_rub WHERE status='approved')"
+      - "expected_balance = expected_total_earned - expected_withdrawn"
+      - "If partner.available_balance_rub != expected_balance:"
+        - "Log discrepancy"
+        - "Send alert to admin"
+        - "Auto-correct if difference < 100 rub (rounding errors)"
+  errors:
+    - scenario: "Discrepancy detected"
+      action: "Alert admin, don't auto-correct if > 100 rub"
+

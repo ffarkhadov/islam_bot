@@ -1,0 +1,207 @@
+# User Commands Contract
+# Defines all user-facing command handlers and their interactions
+
+start_command:
+  trigger: "/start [partner_code]?"
+  description: "Initial bot greeting and subscription flow entry"
+  preconditions: []
+  input:
+    command: "/start"
+    optional_args: "partner_code (referral tracking)"
+  output:
+    type: "video_with_text"
+    video_file_id: "${WELCOME_VIDEO_FILE_ID}"  # From config
+    text: "Приветственное сообщение о канале и преимуществах"
+    keyboard:
+      inline:
+        - - text: "1 месяц – 1500 руб"
+            callback_data: "buy:tariff:1"
+        - - text: "6 месяцев – 8000 руб"
+            callback_data: "buy:tariff:6"
+        - - text: "12 месяцев – 10000 руб"
+            callback_data: "buy:tariff:12"
+  side_effects:
+    - "Create user record if not exists (telegram_id, username, status='guest')"
+    - "If partner_code present: Record referral attribution in session/database"
+  errors:
+    - scenario: "Invalid partner_code"
+      response: "Continue without referral attribution, log warning"
+    - scenario: "Database error"
+      response: "Send fallback message: 'Попробуйте позже'"
+
+---
+
+tariff_selection:
+  trigger: "callback_query: buy:tariff:{duration_months}"
+  description: "User selects pricing tier"
+  preconditions:
+    - "User exists in database"
+  input:
+    callback_data: "buy:tariff:1 | buy:tariff:6 | buy:tariff:12"
+  output:
+    type: "text_with_keyboard"
+    text: "Вы выбрали: {tariff_name}. Выберите способ оплаты:"
+    keyboard:
+      inline:
+        - - text: "Картой (рекуррент)"
+            callback_data: "payment:card:{tariff_id}"
+        - - text: "Криптой (разовый)"
+            callback_data: "payment:crypto:{tariff_id}"
+        - - text: "Задать вопрос"
+            url: "https://t.me/support_username"
+          - text: "Оферта"
+            url: "https://domain.com/offer.pdf"
+  side_effects:
+    - "Store selected tariff_id in user session/FSM state"
+  errors:
+    - scenario: "Invalid tariff_id"
+      response: "Send: 'Тариф не найден', show /start menu"
+
+---
+
+main_menu:
+  trigger: "Message: 'Главное меню' OR /menu"
+  description: "Display main navigation menu"
+  preconditions: []
+  input:
+    type: "text_message"
+    text: "Главное меню"
+  output:
+    type: "text_with_keyboard"
+    text: "Выберите раздел:"
+    keyboard:
+      reply_keyboard:
+        - - "Тарифы"
+          - "Моя подписка"
+        - - "Помощь"
+          - "Партнёрка"
+      resize_keyboard: true
+      one_time_keyboard: false
+  side_effects: []
+  errors: []
+
+---
+
+my_subscription:
+  trigger: "Message: 'Моя подписка'"
+  description: "Display user's current subscription status"
+  preconditions:
+    - "User exists"
+  input:
+    type: "text_message"
+  output:
+    type: "text_with_keyboard"
+    text:
+      if_active: |
+        ✅ Подписка активна до {subscription_end_at}
+        
+        Доступные сообщества:
+      if_expired: |
+        ❌ Подписка истекла {subscription_end_at}
+        
+        Продлить подписку?
+      if_guest: |
+        У вас ещё нет подписки
+        
+        Выберите тариф:
+    keyboard:
+      inline:
+        if_active:
+          - - text: "Войти в канал"
+              callback_data: "channel:access"
+        if_expired_or_guest:
+          - - text: "1 месяц – 1500 руб"
+              callback_data: "buy:tariff:1"
+          - - text: "6 месяцев – 8000 руб"
+              callback_data: "buy:tariff:6"
+          - - text: "12 месяцев – 10000 руб"
+              callback_data: "buy:tariff:12"
+  side_effects:
+    - "Query subscription status from database"
+  errors:
+    - scenario: "Database query fails"
+      response: "Send: 'Не удалось загрузить данные подписки'"
+
+---
+
+channel_access:
+  trigger: "callback_query: channel:access"
+  description: "Generate and send channel invite link"
+  preconditions:
+    - "User status = 'active'"
+    - "subscription_end_at > now()"
+  input:
+    callback_data: "channel:access"
+  output:
+    type: "text_with_keyboard"
+    text: "Ваш доступ активирован! Присоединяйтесь:"
+    keyboard:
+      inline:
+        - - text: "Войти в канал"
+            url: "{single_use_invite_link}"
+  side_effects:
+    - "Generate single-use invite link via Bot API: createChatInviteLink(member_limit=1)"
+    - "Log invite link generation for audit"
+  errors:
+    - scenario: "User subscription expired"
+      response: "Send: 'Подписка истекла. Пожалуйста, продлите.'"
+    - scenario: "Bot lacks permissions in channel"
+      response: "Send: 'Техническая ошибка. Обратитесь в поддержку.'"
+    - scenario: "Telegram API rate limit"
+      response: "Send: 'Слишком много запросов. Попробуйте через минуту.'"
+
+---
+
+help_menu:
+  trigger: "Message: 'Помощь'"
+  description: "Display FAQ and support contact"
+  preconditions: []
+  input:
+    type: "text_message"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      ❓ Часто задаваемые вопросы:
+      
+      1. Как активировать подписку?
+      - Выберите тариф и оплатите. Доступ откроется автоматически.
+      
+      2. Как продлить подписку?
+      - При оплате картой продление автоматическое. При крипте нужно заново оплатить.
+      
+      3. Как отменить подписку?
+      - Свяжитесь с поддержкой: @support_username
+      
+      4. Возврат средств?
+      - См. Оферту: https://domain.com/offer.pdf
+    keyboard:
+      inline:
+        - - text: "Связаться с поддержкой"
+            url: "https://t.me/support_username"
+        - - text: "Оферта"
+            url: "https://domain.com/offer.pdf"
+  side_effects: []
+  errors: []
+
+---
+
+tariffs_menu:
+  trigger: "Message: 'Тарифы'"
+  description: "Display pricing options (same as /start)"
+  preconditions: []
+  input:
+    type: "text_message"
+  output:
+    type: "text_with_keyboard"
+    text: "Выберите тариф подписки:"
+    keyboard:
+      inline:
+        - - text: "1 месяц – 1500 руб"
+            callback_data: "buy:tariff:1"
+        - - text: "6 месяцев – 8000 руб"
+            callback_data: "buy:tariff:6"
+        - - text: "12 месяцев – 10000 руб"
+            callback_data: "buy:tariff:12"
+  side_effects: []
+  errors: []
+

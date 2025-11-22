@@ -1,0 +1,269 @@
+# Partner Program Handlers Contract
+# Defines partner dashboard and referral program interactions
+
+partner_command:
+  trigger: "/partner OR Message: 'Партнёрка'"
+  description: "Entry point for partner program"
+  preconditions:
+    - "User exists"
+  input:
+    command: "/partner"
+  output:
+    type: "text_with_keyboard"
+    if_not_partner:
+      text: |
+        💰 Партнёрская программа
+        
+        Приглашайте друзей и получайте 20% с каждой покупки!
+        
+        Преимущества:
+        - Пассивный доход
+        - Вывод средств от 1000 руб
+        - Статистика в реальном времени
+      keyboard:
+        inline:
+          - - text: "Стать партнёром"
+              callback_data: "partner:register"
+    if_partner:
+      text: |
+        💰 Партнёрский кабинет
+        
+        Баланс: {partner.available_balance_rub} руб
+        Рефералов: {partner.total_referrals}
+        Заработано всего: {partner.total_earned_rub} руб
+      keyboard:
+        inline:
+          - - text: "Моя ссылка"
+              callback_data: "partner:link"
+          - - text: "Доходы"
+              callback_data: "partner:earnings"
+          - - text: "Вывод средств"
+              callback_data: "partner:withdraw"
+          - - text: "Поддержка"
+              url: "https://t.me/support_username"
+  side_effects:
+    - "Query Partner record for user"
+    - "Calculate current statistics"
+  errors:
+    - scenario: "Database error"
+      response: "Send: 'Ошибка загрузки данных'"
+
+---
+
+partner_register:
+  trigger: "callback_query: partner:register"
+  description: "Register user as partner"
+  preconditions:
+    - "User is not already a partner"
+  input:
+    callback_data: "partner:register"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      ✅ Вы стали партнёром!
+      
+      Ваша реферальная ссылка:
+      {referral_link}
+      
+      Делитесь ссылкой с друзьями и получайте 20% с каждой их покупки.
+    keyboard:
+      inline:
+        - - text: "Скопировать ссылку"
+            callback_data: "partner:copy_link"
+        - - text: "Перейти в кабинет"
+            callback_data: "partner:dashboard"
+  side_effects:
+    - "Generate unique referral_code (e.g., UUID or user_id hash)"
+    - "Create Partner record: user_id, referral_code, total_referrals=0, balances=0"
+    - "Build referral link: https://t.me/{bot_username}?start={referral_code}"
+  errors:
+    - scenario: "User already partner"
+      response: "Send partner dashboard instead"
+    - scenario: "Referral code collision (extremely rare)"
+      response: "Regenerate code and retry"
+
+---
+
+partner_link:
+  trigger: "callback_query: partner:link"
+  description: "Display partner's referral link"
+  preconditions:
+    - "User is a partner"
+  input:
+    callback_data: "partner:link"
+  output:
+    type: "text"
+    text: |
+      🔗 Ваша реферальная ссылка:
+      
+      {referral_link}
+      
+      Делитесь этой ссылкой с друзьями. Когда они купят подписку, вам начислится 20% от суммы.
+  side_effects: []
+  errors:
+    - scenario: "User not a partner"
+      response: "Redirect to partner registration"
+
+---
+
+partner_earnings:
+  trigger: "callback_query: partner:earnings"
+  description: "Display partner's referral earnings history"
+  preconditions:
+    - "User is a partner"
+  input:
+    callback_data: "partner:earnings"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      💰 История доходов
+      
+      Всего рефералов: {total_referrals}
+      Заработано всего: {total_earned_rub} руб
+      Выведено: {total_earned_rub - available_balance_rub} руб
+      Доступно: {available_balance_rub} руб
+      
+      Последние рефералы:
+      {referral_list}
+    keyboard:
+      inline:
+        - - text: "Вывести средства"
+            callback_data: "partner:withdraw"
+        - - text: "Назад"
+            callback_data: "partner:dashboard"
+  side_effects:
+    - "Query Referral records for partner"
+    - "Format referral list: date, amount, status"
+  errors: []
+
+---
+
+partner_withdraw_start:
+  trigger: "callback_query: partner:withdraw"
+  description: "Initiate withdrawal request flow"
+  preconditions:
+    - "User is a partner"
+    - "partner.available_balance_rub >= 1000 (minimum withdrawal)"
+  input:
+    callback_data: "partner:withdraw"
+  output:
+    type: "text"
+    text: |
+      💳 Вывод средств
+      
+      Доступно: {available_balance_rub} руб
+      Минимум: 1000 руб
+      
+      Введите сумму для вывода (только число):
+  side_effects:
+    - "Set FSM state: WAITING_WITHDRAWAL_AMOUNT"
+  errors:
+    - scenario: "Balance < 1000 rub"
+      response: "Send: 'Минимальная сумма для вывода: 1000 руб. Ваш баланс: {balance} руб'"
+
+---
+
+partner_withdraw_amount:
+  trigger: "Message: {amount} (when FSM state = WAITING_WITHDRAWAL_AMOUNT)"
+  description: "Receive withdrawal amount from partner"
+  preconditions:
+    - "FSM state = WAITING_WITHDRAWAL_AMOUNT"
+  input:
+    type: "text_message"
+    text: "{amount}"
+  output:
+    type: "text"
+    text: |
+      Сумма: {amount} руб
+      
+      Введите реквизиты для выплаты (номер карты, криптокошелёк и т.д.):
+  side_effects:
+    - "Validate amount: must be number, > 0, <= available_balance"
+    - "Store amount in FSM data"
+    - "Set FSM state: WAITING_PAYMENT_DETAILS"
+  errors:
+    - scenario: "Invalid amount format"
+      response: "Send: 'Введите корректную сумму (только цифры)'"
+    - scenario: "Amount > available_balance"
+      response: "Send: 'Недостаточно средств. Доступно: {balance} руб'"
+    - scenario: "Amount < 1000"
+      response: "Send: 'Минимальная сумма: 1000 руб'"
+
+---
+
+partner_withdraw_details:
+  trigger: "Message: {payment_details} (when FSM state = WAITING_PAYMENT_DETAILS)"
+  description: "Receive payment details and create withdrawal request"
+  preconditions:
+    - "FSM state = WAITING_PAYMENT_DETAILS"
+  input:
+    type: "text_message"
+    text: "{payment_details}"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      ✅ Заявка на вывод создана!
+      
+      Сумма: {amount} руб
+      Реквизиты: {payment_details}
+      
+      Заявка будет рассмотрена администратором в течение 24 часов.
+    keyboard:
+      inline:
+        - - text: "Вернуться в кабинет"
+            callback_data: "partner:dashboard"
+  side_effects:
+    - "Create PartnerWithdrawal record: partner_id, amount_rub, payment_details, status='new'"
+    - "Send notification to all admins: 'Новая заявка на вывод от @{username}: {amount} руб'"
+    - "Clear FSM state"
+  errors:
+    - scenario: "Payment details too short (< 5 chars)"
+      response: "Send: 'Введите корректные реквизиты'"
+    - scenario: "Database error"
+      response: "Send: 'Ошибка создания заявки. Попробуйте позже.'"
+
+---
+
+partner_dashboard:
+  trigger: "callback_query: partner:dashboard"
+  description: "Return to partner main menu"
+  preconditions:
+    - "User is a partner"
+  input:
+    callback_data: "partner:dashboard"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      💰 Партнёрский кабинет
+      
+      Баланс: {available_balance_rub} руб
+      Рефералов: {total_referrals}
+      Заработано всего: {total_earned_rub} руб
+    keyboard:
+      inline:
+        - - text: "Моя ссылка"
+            callback_data: "partner:link"
+        - - text: "Доходы"
+            callback_data: "partner:earnings"
+        - - text: "Вывод средств"
+            callback_data: "partner:withdraw"
+        - - text: "Поддержка"
+            url: "https://t.me/support_username"
+  side_effects: []
+  errors: []
+
+---
+
+partner_copy_link:
+  trigger: "callback_query: partner:copy_link"
+  description: "Send referral link as copyable text"
+  preconditions:
+    - "User is a partner"
+  input:
+    callback_data: "partner:copy_link"
+  output:
+    type: "text"
+    text: "{referral_link}"
+  side_effects: []
+  errors: []
+

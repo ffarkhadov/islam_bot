@@ -1,0 +1,194 @@
+# Payment Handlers Contract
+# Defines payment flow handlers and webhook processing
+
+payment_card_selection:
+  trigger: "callback_query: payment:card:{tariff_id}"
+  description: "Initiate card payment with recurring capability"
+  preconditions:
+    - "User exists"
+    - "Tariff exists and is_active=True"
+  input:
+    callback_data: "payment:card:{tariff_id}"
+  output:
+    type: "text_with_keyboard"
+    text: "Оплата картой (автопродление)\n\nСумма: {tariff_price_rub} руб"
+    keyboard:
+      inline:
+        - - text: "Оплатить"
+            url: "{lava_payment_url}"
+        - - text: "Отмена"
+            callback_data: "cancel"
+  side_effects:
+    - "Create payment order via lava.top API"
+    - "Store payment intent in database (status='pending', idempotency_key=order_id)"
+    - "Store referral_code in payment record if user came via partner link"
+  errors:
+    - scenario: "lava.top API error"
+      response: "Send: 'Ошибка создания платежа. Попробуйте позже.'"
+    - scenario: "Invalid tariff_id"
+      response: "Send: 'Тариф не найден'"
+
+---
+
+payment_crypto_selection:
+  trigger: "callback_query: payment:crypto:{tariff_id}"
+  description: "Initiate crypto payment (one-time)"
+  preconditions:
+    - "User exists"
+    - "Tariff exists and is_active=True"
+  input:
+    callback_data: "payment:crypto:{tariff_id}"
+  output:
+    type: "text_with_keyboard"
+    text: "Оплата криптовалютой (разовый платёж)\n\nСумма: {tariff_price_rub} руб"
+    keyboard:
+      inline:
+        - - text: "Оплатить"
+            url: "{lava_crypto_payment_url}"
+        - - text: "Отмена"
+            callback_data: "cancel"
+  side_effects:
+    - "Create crypto payment order via lava.top API"
+    - "Store payment intent (status='pending', payment_method='crypto')"
+  errors:
+    - scenario: "lava.top API error"
+      response: "Send: 'Ошибка создания платежа. Попробуйте позже.'"
+
+---
+
+payment_success_webhook:
+  trigger: "POST /webhooks/lava/payment (event: payment.success)"
+  description: "Process successful payment notification from lava.top"
+  preconditions:
+    - "Valid webhook signature (HMAC verification)"
+  input:
+    type: "HTTP POST"
+    content_type: "application/json"
+    body:
+      event: "payment.success"
+      order_id: "string (idempotency_key)"
+      amount: "number"
+      currency: "string (RUB)"
+      user_id: "number (telegram_id)"
+      payment_method: "card | crypto"
+      payment_profile_id: "string (for card recurring, null for crypto)"
+      metadata:
+        tariff_id: "number"
+        referral_code: "string | null"
+  output:
+    type: "HTTP response"
+    status: 200
+    body:
+      status: "processed"
+  side_effects:
+    - "Check idempotency: if payment with order_id exists, return 200 without processing"
+    - "Create Payment record (status='success', idempotency_key=order_id)"
+    - "Get or create Subscription record"
+    - "Calculate subscription_end_at: now() + tariff.duration_months"
+    - "Update User: status='active', subscription_end_at, payment_profile_id (if card)"
+    - "Grant channel access: createChatInviteLink(member_limit=1)"
+    - "Send notification to user: 'Подписка активирована! Доступ до {date}' + invite link"
+    - "If referral_code present:"
+      - "Calculate commission: amount * 0.20"
+      - "Create Referral record"
+      - "Update Partner: available_balance_rub += commission, total_referrals += 1, total_earned_rub += commission"
+      - "Send notification to partner: 'Новый реферал! Начислено {commission} руб'"
+    - "Schedule expiration reminders (1 hour after expiry, 24 hours after expiry)"
+  errors:
+    - scenario: "Invalid signature"
+      response: "HTTP 401 Unauthorized"
+    - scenario: "Duplicate order_id (idempotency)"
+      response: "HTTP 200 (already processed)"
+    - scenario: "Database error during transaction"
+      response: "HTTP 500 (will retry webhook), rollback transaction"
+    - scenario: "Bot API error (can't create invite link)"
+      response: "HTTP 200 (subscription created), log error, send manual support notification"
+
+---
+
+payment_failed_webhook:
+  trigger: "POST /webhooks/lava/payment (event: payment.failed)"
+  description: "Process failed recurring payment notification"
+  preconditions:
+    - "Valid webhook signature"
+  input:
+    type: "HTTP POST"
+    body:
+      event: "payment.failed"
+      order_id: "string"
+      user_id: "number (telegram_id)"
+      failure_reason: "string"
+      payment_profile_id: "string"
+  output:
+    type: "HTTP response"
+    status: 200
+    body:
+      status: "processed"
+  side_effects:
+    - "Create Payment record (status='failed')"
+    - "Update User: status='grace_period', grace_period_end = now() + 3 days"
+    - "Send notification to user:"
+      text: |
+        ⚠️ Не удалось продлить подписку: {failure_reason}
+        
+        У вас есть 3 дня для обновления способа оплаты.
+        После этого доступ к каналу будет закрыт.
+      keyboard:
+        - text: "Обновить карту"
+          url: "{lava_update_payment_method_url}"
+  errors:
+    - scenario: "Invalid signature"
+      response: "HTTP 401"
+    - scenario: "User not found"
+      response: "HTTP 200 (log warning)"
+
+---
+
+cancel_payment:
+  trigger: "callback_query: cancel"
+  description: "User cancels payment flow"
+  preconditions: []
+  input:
+    callback_data: "cancel"
+  output:
+    type: "text"
+    text: "Оплата отменена. Вернитесь в меню для выбора тарифа."
+  side_effects:
+    - "Clear FSM state if any"
+  errors: []
+
+---
+
+activation_link_handler:
+  trigger: "/start activation_{code}"
+  description: "Process manual activation link from admin"
+  preconditions:
+    - "Activation code exists in database"
+    - "code.current_activations < code.max_activations"
+    - "code.expiry_date is NULL or > now()"
+  input:
+    command: "/start activation_{code}"
+  output:
+    type: "text_with_keyboard"
+    text: |
+      🎁 Подписка активирована администратором!
+      
+      Срок: {code.duration_months} месяц(ев)
+      Действует до: {new_subscription_end_at}
+    keyboard:
+      inline:
+        - - text: "Войти в канал"
+            callback_data: "channel:access"
+  side_effects:
+    - "Increment code.current_activations"
+    - "Create or extend Subscription (start_date=now, end_date=now + duration_months)"
+    - "Update User: status='active', subscription_end_at"
+    - "Grant channel access"
+  errors:
+    - scenario: "Code not found or exhausted"
+      response: "Send: 'Код активации недействителен или исчерпан'"
+    - scenario: "Code expired"
+      response: "Send: 'Код активации истёк'"
+    - scenario: "Database error"
+      response: "Send: 'Ошибка активации. Обратитесь в поддержку.'"
+

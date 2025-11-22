@@ -144,14 +144,14 @@ This document provides a dependency-ordered, actionable task list for implementi
 
 ### Tasks
 
-- [ ] T035 [P] [US2] Add async extend_subscription(session, user, subscription, months) -> Subscription function to bot/services/subscription_service.py that extends end_date by duration
-- [ ] T036 [P] [US2] Add async handle_payment_failure(session, webhook_data) function to bot/services/payment_service.py that creates failed Payment record, sets user status to 'grace_period', schedules grace_period_end = now() + 3 days per payment-handlers.yaml
-- [ ] T037 [P] [US2] Create bot/services/notification_service.py with async send_renewal_success(bot, user, new_end_date) function that sends success notification per payment-handlers.yaml
-- [ ] T038 [P] [US2] Add async send_payment_failure(bot, user, failure_reason) function to bot/services/notification_service.py that sends grace period warning with "Update Card" button per payment-handlers.yaml
-- [ ] T039 [US2] Update bot/routers/payment_router.py webhook handler to handle event="payment.success" by calling extend_subscription + send_renewal_success
-- [ ] T040 [US2] Add webhook handler case for event="payment.failed" to bot/routers/payment_router.py that calls handle_payment_failure + send_payment_failure
-- [ ] T041 [US2] Create bot/schedulers/recurring_payment.py with APScheduler job that triggers 3 days before subscription_end_at, calls lava.top charge_recurring_payment API per scheduled-tasks.yaml
-- [ ] T042 [US2] Register recurring_payment scheduler job in bot/main.py with DateTrigger scheduling at subscription creation time
+- [X] T035 [P] [US2] Add async extend_subscription(session, user, subscription, months) -> Subscription function to bot/services/subscription_service.py that extends end_date by duration
+- [X] T036 [P] [US2] Add async handle_payment_failure(session, webhook_data) function to bot/services/payment_service.py that creates failed Payment record, sets user status to 'grace_period', schedules grace_period_end = now() + 3 days per payment-handlers.yaml
+- [X] T037 [P] [US2] Create bot/services/notification_service.py with async send_renewal_success(bot, user, new_end_date) function that sends success notification per payment-handlers.yaml
+- [X] T038 [P] [US2] Add async send_payment_failure(bot, user, failure_reason) function to bot/services/notification_service.py that sends grace period warning with "Update Card" button per payment-handlers.yaml
+- [X] T039 [US2] Update bot/routers/payment_router.py webhook handler to handle event="payment.success" by calling extend_subscription + send_renewal_success
+- [X] T040 [US2] Add webhook handler case for event="payment.failed" to bot/routers/payment_router.py that calls handle_payment_failure + send_payment_failure
+- [X] T041 [US2] Create bot/schedulers/recurring_payment.py with APScheduler job that triggers 3 days before subscription_end_at, calls lava.top charge_recurring_payment API per scheduled-tasks.yaml
+- [X] T042 [US2] Register recurring_payment scheduler job in bot/main.py with DateTrigger scheduling at subscription creation time
 
 **Acceptance Criteria**:
 - ✅ Recurring payment success webhook extends subscription_end_at by original period

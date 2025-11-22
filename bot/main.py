@@ -49,8 +49,22 @@ async def main() -> None:
     
     # Initialize and start scheduler
     scheduler = AsyncIOScheduler()
+    
+    # Register periodic tasks
+    from apscheduler.triggers.interval import IntervalTrigger
+    from bot.schedulers.expiration_checker import check_subscription_expirations
+    
+    scheduler.add_job(
+        check_subscription_expirations,
+        trigger=IntervalTrigger(minutes=5),
+        args=[bot, scheduler],
+        id="expiration_checker",
+        replace_existing=True,
+        max_instances=1  # Prevent overlap
+    )
+    
     scheduler.start()
-    logger.info("Scheduler started")
+    logger.info("Scheduler started with expiration checker (every 5 minutes)")
     
     logger.info("Bot started successfully")
     logger.info(f"Admin IDs: {config.admin_ids_list}")
